@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Expense History{% endblock %}
+{% block page_title %}Expense History{% endblock %}
+
+{% block content %}
+<div class="history-page">
+
+  <!-- Filter Bar -->
+  <div class="filter-card mb-4">
+    <form method="GET" action="{{ url_for('expense_history') }}" id="filterForm">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold">Search</label>
+          <div class="input-group-custom">
+            <i class="bi bi-search input-icon"></i>
+            <input type="text" name="search" class="form-control custom-input" placeholder="Search description..."
+                   value="{{ search }}"/>
+          </div>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold">Category</label>
+          <select name="category" class="form-select custom-select">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+              <option value="{{ cat }}" {% if category == cat %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold">From Date</label>
+          <input type="date" name="from_date" class="form-control custom-input" value="{{ from_date }}"/>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold">To Date</label>
+          <input type="date" name="to_date" class="form-control custom-input" value="{{ to_date }}"/>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+          <button type="submit" class="btn btn-primary flex-fill">
+            <i class="bi bi-funnel-fill me-1"></i> Filter
+          </button>
+          <a href="{{ url_for('expense_history') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-x-lg"></i>
+          </a>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Summary + Actions -->
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div class="text-muted small">
+      Showing <strong>{{ expenses.items|length }}</strong> of <strong>{{ expenses.total }}</strong> records
+      {% if total_shown %} — Total: <strong class="text-danger">₹{{ "{:,.2f}".format(total_shown) }}</strong>{% endif %}
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('export_csv') }}" class="btn btn-sm btn-outline-success">
+        <i class="bi bi-filetype-csv me-1"></i> CSV
+      </a>
+      <a href="{{ url_for('export_pdf') }}" class="btn btn-sm btn-outline-danger">
+        <i class="bi bi-file-earmark-pdf me-1"></i> PDF
+      </a>
+      <a href="{{ url_for('add_expense') }}" class="btn btn-sm btn-primary">
+        <i class="bi bi-plus-lg me-1"></i> Add
+      </a>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-card">
+    {% if expenses.items %}
+    <div class="table-responsive">
+      <table class="table table-hover expense-table mb-0">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Date</th>
+            <th>Category</th>
+            <th>Description</th>
+            <th>Receipt</th>
+            <th class="text-end">Amount</th>
+            <th class="text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in expenses.items %}
+          <tr>
+            <td class="text-muted small">{{ loop.index + (expenses.page-1)*10 }}</td>
+            <td><span class="date-badge">{{ e.date.strftime('%d %b %Y') }}</span></td>
+            <td><span class="cat-badge cat-{{ e.category.lower() }}">{{ e.category }}</span></td>
+            <td class="text-truncate" style="max-width:200px;" title="{{ e.description }}">
+              {{ e.description or '—' }}
+            </td>
+            <td>
+              {% if e.receipt %}
+                <a href="{{ url_for('static', filename='uploads/' + e.receipt) }}" target="_blank" class="receipt-link">
+                  <i class="bi bi-image text-primary"></i> View
+                </a>
+              {% else %}
+                <span class="text-muted small">—</span>
+              {% endif %}
+            </td>
+            <td class="text-end fw-semibold text-danger">–₹{{ "{:,.2f}".format(e.amount) }}</td>
+            <td class="text-center">
+              <a href="{{ url_for('edit_expense', expense_id=e.id) }}" class="btn btn-sm btn-outline-primary action-btn" title="Edit">
+                <i class="bi bi-pencil-fill"></i>
+              </a>
+              <form method="POST" action="{{ url_for('delete_expense', expense_id=e.id) }}" class="d-inline"
+                    onsubmit="return confirm('Delete this expense?')">
+                <button type="submit" class="btn btn-sm btn-outline-danger action-btn" title="Delete">
+                  <i class="bi bi-trash-fill"></i>
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if expenses.pages > 1 %}
+    <div class="d-flex justify-content-center mt-3 pb-2">
+      <nav aria-label="Expense pagination">
+        <ul class="pagination pagination-sm mb-0">
+          {% if expenses.has_prev %}
+          <li class="page-item">
+            <a class="page-link" href="{{ url_for('expense_history', page=expenses.prev_num, search=search, category=category, from_date=from_date, to_date=to_date) }}">‹</a>
+          </li>
+          {% endif %}
+          {% for p in expenses.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+            {% if p %}
+              <li class="page-item {% if p == expenses.page %}active{% endif %}">
+                <a class="page-link" href="{{ url_for('expense_history', page=p, search=search, category=category, from_date=from_date, to_date=to_date) }}">{{ p }}</a>
+              </li>
+            {% else %}
+              <li class="page-item disabled"><span class="page-link">…</span></li>
+            {% endif %}
+          {% endfor %}
+          {% if expenses.has_next %}
+          <li class="page-item">
+            <a class="page-link" href="{{ url_for('expense_history', page=expenses.next_num, search=search, category=category, from_date=from_date, to_date=to_date) }}">›</a>
+          </li>
+          {% endif %}
+        </ul>
+      </nav>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="no-data py-5">
+      <i class="bi bi-receipt fs-1 text-muted d-block mb-3"></i>
+      <p class="text-muted">No expenses found. <a href="{{ url_for('add_expense') }}">Add one now!</a></p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

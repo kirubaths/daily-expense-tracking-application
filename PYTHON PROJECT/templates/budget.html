@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Budget{% endblock %}
+{% block page_title %}Budget Management{% endblock %}
+
+{% block content %}
+<div class="budget-page">
+  <div class="row g-4">
+
+    <!-- Set Budget Form -->
+    <div class="col-lg-5">
+      <div class="form-card">
+        <div class="form-card-header">
+          <div class="form-card-icon" style="background:linear-gradient(135deg,#10b981,#059669)">
+            <i class="bi bi-piggy-bank-fill"></i>
+          </div>
+          <div>
+            <h5 class="mb-0">Set Budget</h5>
+            <p class="text-muted small mb-0">Define your spending limit</p>
+          </div>
+        </div>
+        <form method="POST" action="{{ url_for('budget') }}">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Month</label>
+            <select name="month" class="form-select custom-select">
+              {% for num, name in months %}
+                <option value="{{ num }}" {% if num == this_month %}selected{% endif %}>{{ name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Year</label>
+            <select name="year" class="form-select custom-select">
+              {% for y in years %}
+                <option value="{{ y }}" {% if y == this_year %}selected{% endif %}>{{ y }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-4">
+            <label class="form-label fw-semibold">Budget Amount (₹)</label>
+            <div class="input-group-custom">
+              <span class="input-icon input-prefix">₹</span>
+              <input type="number" name="budget_amount" class="form-control custom-input ps-5"
+                     placeholder="e.g. 10000"
+                     value="{{ current_budget.amount if current_budget else '' }}"
+                     step="100" min="1" required/>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-success w-100">
+            <i class="bi bi-floppy-fill me-2"></i>Save Budget
+          </button>
+        </form>
+
+        {% if current_budget %}
+        <div class="current-budget-box mt-4">
+          <div class="cb-label">Current Month Budget</div>
+          <div class="cb-value">₹{{ "{:,.2f}".format(current_budget.amount) }}</div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Budget History -->
+    <div class="col-lg-7">
+      <div class="table-card">
+        <h5 class="mb-4 fw-bold"><i class="bi bi-calendar3 me-2 text-primary"></i>Budget Overview</h5>
+        {% for b in budgets %}
+        <div class="budget-month-row {% if b.month == this_month and b.year == this_year %}current-month{% endif %}">
+          <div class="d-flex justify-content-between mb-1">
+            <span class="fw-semibold">
+              {{ b.label }}
+              {% if b.month == this_month and b.year == this_year %}
+                <span class="badge bg-primary ms-1">Current</span>
+              {% endif %}
+            </span>
+            <span class="small text-muted">
+              ₹{{ "{:,.0f}".format(b.spent) }} / 
+              {% if b.budget > 0 %}₹{{ "{:,.0f}".format(b.budget) }}{% else %}<em>no budget</em>{% endif %}
+            </span>
+          </div>
+          {% if b.budget > 0 %}
+          <div class="progress" style="height:8px;border-radius:6px;">
+            <div class="progress-bar {% if b.pct >= 100 %}bg-danger{% elif b.pct >= 80 %}bg-warning{% else %}bg-success{% endif %}"
+                 role="progressbar" style="width:{{ [b.pct, 100]|min }}%"></div>
+          </div>
+          <div class="d-flex justify-content-between mt-1">
+            <span class="small text-muted">{{ b.pct }}% used</span>
+            {% if b.pct >= 100 %}
+              <span class="small text-danger fw-semibold"><i class="bi bi-exclamation-triangle-fill"></i> Over Budget</span>
+            {% elif b.pct >= 80 %}
+              <span class="small text-warning fw-semibold"><i class="bi bi-exclamation-circle-fill"></i> Near Limit</span>
+            {% else %}
+              <span class="small text-success">₹{{ "{:,.0f}".format(b.budget - b.spent) }} remaining</span>
+            {% endif %}
+          </div>
+          {% else %}
+          <div class="text-muted small fst-italic">No budget set for this month</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

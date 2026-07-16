@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Add Expense{% endblock %}
+{% block page_title %}Add Expense{% endblock %}
+
+{% block content %}
+<div class="form-page">
+  <div class="form-card">
+    <div class="form-card-header">
+      <div class="form-card-icon"><i class="bi bi-plus-circle-fill"></i></div>
+      <div>
+        <h4 class="mb-0">Add New Expense</h4>
+        <p class="text-muted mb-0 small">Record your spending in seconds</p>
+      </div>
+    </div>
+
+    <form method="POST" action="{{ url_for('add_expense') }}" enctype="multipart/form-data" id="addExpenseForm">
+      <div class="row g-3">
+
+        <!-- Amount -->
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Amount (₹) <span class="text-danger">*</span></label>
+          <div class="input-group-custom">
+            <span class="input-icon input-prefix">₹</span>
+            <input type="number" name="amount" class="form-control custom-input ps-5" placeholder="0.00"
+                   step="0.01" min="0.01" value="{{ form_data.get('amount', '') if form_data else '' }}" required/>
+          </div>
+        </div>
+
+        <!-- Category -->
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Category <span class="text-danger">*</span></label>
+          <select name="category" class="form-select custom-select" required>
+            <option value="">— Select Category —</option>
+            {% for cat in categories %}
+              <option value="{{ cat }}" {% if form_data and form_data.get('category') == cat %}selected{% endif %}>
+                {{ cat }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Date -->
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Date <span class="text-danger">*</span></label>
+          <div class="input-group-custom">
+            <i class="bi bi-calendar3 input-icon"></i>
+            <input type="date" name="date" class="form-control custom-input"
+                   value="{{ form_data.get('date', today) if form_data else today }}" max="{{ today }}" required/>
+          </div>
+        </div>
+
+        <!-- Description -->
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">Description</label>
+          <div class="input-group-custom">
+            <i class="bi bi-chat-left-text input-icon"></i>
+            <input type="text" name="description" class="form-control custom-input"
+                   placeholder="e.g. Lunch at café"
+                   value="{{ form_data.description if form_data else '' }}"/>
+          </div>
+        </div>
+
+        <!-- Receipt Upload -->
+        <div class="col-12">
+          <label class="form-label fw-semibold">Receipt Image <span class="text-muted small">(optional, max 5MB)</span></label>
+          <div class="upload-area" id="uploadArea">
+            <i class="bi bi-cloud-upload-fill upload-icon"></i>
+            <p class="mb-1 fw-semibold">Drag & drop or <span class="text-primary">browse</span></p>
+            <p class="text-muted small mb-0">PNG, JPG, JPEG, GIF, WEBP</p>
+            <input type="file" name="receipt" id="receiptInput" class="file-input" accept=".png,.jpg,.jpeg,.gif,.webp"/>
+          </div>
+          <div id="filePreview" class="mt-2 d-none">
+            <div class="file-preview-chip">
+              <i class="bi bi-image me-2 text-primary"></i>
+              <span id="fileName"></span>
+              <button type="button" class="btn-remove-file" onclick="removeFile()"><i class="bi bi-x"></i></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Category Quick Pick -->
+        <div class="col-12">
+          <label class="form-label fw-semibold">Quick Category Pick</label>
+          <div class="cat-chips">
+            {% set cat_icons = {'Food':'🍔','Transport':'🚌','Shopping':'🛍️','Education':'📚','Entertainment':'🎬','Medical':'💊','Bills':'📄','Others':'📦'} %}
+            {% for cat in categories %}
+            <button type="button" class="cat-chip" data-cat="{{ cat }}">
+              {{ cat_icons.get(cat,'📦') }} {{ cat }}
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+
+      </div>
+
+      <div class="form-actions mt-4">
+        <a href="{{ url_for('expense_history') }}" class="btn btn-outline-secondary">
+          <i class="bi bi-arrow-left me-1"></i> Cancel
+        </a>
+        <button type="submit" class="btn btn-primary">
+          <i class="bi bi-check-lg me-1"></i> Save Expense
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Category quick-pick chips
+document.querySelectorAll('.cat-chip').forEach(chip => {
+  chip.addEventListener('click', function() {
+    const val = this.dataset.cat;
+    document.querySelector('select[name="category"]').value = val;
+    document.querySelectorAll('.cat-chip').forEach(c => c.classList.remove('active'));
+    this.classList.add('active');
+  });
+});
+
+// File upload drag & drop
+const uploadArea = document.getElementById('uploadArea');
+const fileInput  = document.getElementById('receiptInput');
+const preview    = document.getElementById('filePreview');
+const fileName   = document.getElementById('fileName');
+
+uploadArea.addEventListener('click', () => fileInput.click());
+uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('drag-over'); });
+uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag-over'));
+uploadArea.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadArea.classList.remove('drag-over');
+  const files = e.dataTransfer.files;
+  if(files.length) { fileInput.files = files; showPreview(files[0].name); }
+});
+fileInput.addEventListener('change', function() {
+  if(this.files.length) showPreview(this.files[0].name);
+});
+function showPreview(name) {
+  fileName.textContent = name;
+  preview.classList.remove('d-none');
+}
+function removeFile() {
+  fileInput.value = '';
+  preview.classList.add('d-none');
+  fileName.textContent = '';
+}
+</script>
+{% endblock %}

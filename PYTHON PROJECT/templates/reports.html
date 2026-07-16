@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block page_title %}Reports & Analytics{% endblock %}
+
+{% block content %}
+<div class="reports-page">
+
+  <!-- KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="kpi-card kpi-purple">
+        <div class="kpi-icon"><i class="bi bi-calendar-month"></i></div>
+        <div class="kpi-label">This Month</div>
+        <div class="kpi-value">₹{{ "{:,.2f}".format(month_total) }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="kpi-card kpi-blue">
+        <div class="kpi-icon"><i class="bi bi-bar-chart-line"></i></div>
+        <div class="kpi-label">Daily Average</div>
+        <div class="kpi-value">₹{{ "{:,.2f}".format(avg_daily) }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="kpi-card kpi-orange">
+        <div class="kpi-icon"><i class="bi bi-fire"></i></div>
+        <div class="kpi-label">Highest Spend Day</div>
+        <div class="kpi-value">{{ highest_day }}</div>
+        <div class="kpi-sub">₹{{ "{:,.2f}".format(highest_day_amt) }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="kpi-card kpi-green">
+        <div class="kpi-icon"><i class="bi bi-trophy"></i></div>
+        <div class="kpi-label">Top Category</div>
+        <div class="kpi-value">{{ cat_rows[0][0] if cat_rows else 'N/A' }}</div>
+        <div class="kpi-sub">{% if cat_rows %}₹{{ "{:,.2f}".format(cat_rows[0][1]) }}{% endif %}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Buttons -->
+  <div class="d-flex gap-2 mb-4">
+    <a href="{{ url_for('export_csv') }}" class="btn btn-outline-success btn-sm">
+      <i class="bi bi-filetype-csv me-1"></i> Export CSV
+    </a>
+    <a href="{{ url_for('export_pdf') }}" class="btn btn-outline-danger btn-sm">
+      <i class="bi bi-file-earmark-pdf me-1"></i> Export PDF
+    </a>
+  </div>
+
+  <!-- Charts Row 1 -->
+  <div class="row g-3 mb-4">
+    <div class="col-lg-8">
+      <div class="chart-card">
+        <div class="chart-header">
+          <span class="chart-title"><i class="bi bi-graph-up me-2 text-primary"></i>Daily Spending (Last 30 Days)</span>
+        </div>
+        <canvas id="dailyChart" height="100"></canvas>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="chart-card">
+        <div class="chart-header">
+          <span class="chart-title"><i class="bi bi-pie-chart-fill me-2 text-primary"></i>Category Breakdown</span>
+        </div>
+        {% if cat_rows %}
+          <canvas id="catPieChart" height="180"></canvas>
+        {% else %}
+          <div class="no-data">No data for this month.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts Row 2 -->
+  <div class="row g-3 mb-4">
+    <div class="col-lg-6">
+      <div class="chart-card">
+        <div class="chart-header">
+          <span class="chart-title"><i class="bi bi-bar-chart-fill me-2 text-primary"></i>Weekly Spending</span>
+        </div>
+        <canvas id="weeklyChart" height="120"></canvas>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="chart-card">
+        <div class="chart-header">
+          <span class="chart-title"><i class="bi bi-graph-up-arrow me-2 text-primary"></i>Monthly Trend (12 Months)</span>
+        </div>
+        <canvas id="monthlyChart" height="120"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Category Table -->
+  <div class="table-card">
+    <h6 class="fw-bold mb-3"><i class="bi bi-table me-2 text-primary"></i>Category-wise Spending This Month</h6>
+    {% if cat_rows %}
+    <div class="table-responsive">
+      <table class="table expense-table mb-0">
+        <thead>
+          <tr><th>Category</th><th>Transactions</th><th>Total Amount</th><th>Share</th><th>Bar</th></tr>
+        </thead>
+        <tbody>
+          {% set grand = cat_rows|sum(attribute=1) %}
+          {% for name, amt, cnt in cat_rows %}
+          {% set pct = (amt / grand * 100)|round(1) if grand > 0 else 0 %}
+          <tr>
+            <td><span class="cat-badge cat-{{ name.lower() }}">{{ name }}</span></td>
+            <td>{{ cnt }}</td>
+            <td class="fw-semibold text-danger">₹{{ "{:,.2f}".format(amt) }}</td>
+            <td>{{ pct }}%</td>
+            <td style="min-width:120px;">
+              <div class="progress" style="height:6px;border-radius:4px;">
+                <div class="progress-bar bg-primary" style="width:{{ pct }}%"></div>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+          <tr class="table-active fw-bold">
+            <td>Total</td>
+            <td>{{ cat_rows|sum(attribute=2) }}</td>
+            <td class="text-danger">₹{{ "{:,.2f}".format(grand) }}</td>
+            <td>100%</td>
+            <td></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="no-data">No expenses recorded this month.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const DAILY_LABELS  = {{ daily_labels  | safe }};
+const DAILY_DATA    = {{ daily_data    | safe }};
+const WEEK_LABELS   = {{ week_labels   | safe }};
+const WEEK_DATA     = {{ week_data     | safe }};
+const MONTH_LABELS  = {{ month_labels  | safe }};
+const MONTH_DATA    = {{ month_data    | safe }};
+const CAT_LABELS    = {{ cat_labels    | safe }};
+const CAT_AMOUNTS   = {{ cat_amounts   | safe }};
+const CAT_COLORS    = ['#6366f1','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#ec4899','#64748b'];
+
+const chartDefaults = {
+  responsive: true,
+  plugins: { legend: { display: false } },
+  scales: { y: { beginAtZero: true, ticks: { callback: v => '₹'+v } } }
+};
+
+// Daily Line
+new Chart(document.getElementById('dailyChart'), {
+  type: 'line',
+  data: {
+    labels: DAILY_LABELS,
+    datasets: [{ label:'Spending', data: DAILY_DATA, fill: true,
+      borderColor:'#6366f1', backgroundColor:'rgba(99,102,241,0.12)',
+      tension: 0.4, pointRadius: 3, pointHoverRadius: 6 }]
+  },
+  options: { ...chartDefaults, plugins: { legend: { display: false } } }
+});
+
+// Weekly Bar
+new Chart(document.getElementById('weeklyChart'), {
+  type: 'bar',
+  data: {
+    labels: WEEK_LABELS,
+    datasets: [{ label:'Weekly', data: WEEK_DATA,
+      backgroundColor: 'rgba(16,185,129,0.7)', borderColor:'#10b981',
+      borderWidth: 2, borderRadius: 6 }]
+  },
+  options: chartDefaults
+});
+
+// Monthly Line
+new Chart(document.getElementById('monthlyChart'), {
+  type: 'line',
+  data: {
+    labels: MONTH_LABELS,
+    datasets: [{ label:'Monthly', data: MONTH_DATA, fill: true,
+      borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,0.1)',
+      tension: 0.4, pointRadius: 4 }]
+  },
+  options: chartDefaults
+});
+
+// Category Pie
+if(CAT_LABELS.length > 0){
+  new Chart(document.getElementById('catPieChart'), {
+    type: 'doughnut',
+    data: {
+      labels: CAT_LABELS,
+      datasets: [{ data: CAT_AMOUNTS, backgroundColor: CAT_COLORS, borderWidth: 2 }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: 'bottom', labels: { boxWidth: 12, padding: 8 } },
+        tooltip: { callbacks: { label: ctx => ctx.label+': ₹'+ctx.parsed } }
+      }
+    }
+  });
+}
+</script>
+{% endblock %}
